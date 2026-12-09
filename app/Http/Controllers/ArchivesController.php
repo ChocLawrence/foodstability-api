@@ -56,6 +56,7 @@ class ArchivesController extends Controller
         try{
             $posts = Post::where('issue',$issue)
                         ->where('volume',$volume)
+                        ->orderBy('id') // MySQL returned primary-key order implicitly
                         ->get();
 
             return $this->successResponse($posts);        

@@ -33,9 +33,10 @@ class CreatePostsTable extends Migration
              $table->foreignId('category_id')
              ->constrained('categories')
              ->onDelete('cascade');
-             $table->foreignId('user_id')
-             ->constrained('users')
-             ->onDelete('cascade');
+             // No FK: 28 imported articles belong to an uploader account that was
+             // deleted on the old MySQL host. They must keep their user_id, and
+             // removing a user must not delete published articles.
+             $table->unsignedBigInteger('user_id')->index();
              $table->timestamps();
          });
          Schema::enableForeignKeyConstraints();

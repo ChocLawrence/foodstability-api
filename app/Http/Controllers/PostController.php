@@ -35,17 +35,19 @@ class PostController extends Controller
 
         try{
             $post_query = Post::with(['user','categories']);
+            // Case-insensitive search, as it was on MySQL.
+            $like = $post_query->getConnection()->getDriverName() === 'pgsql' ? 'ILIKE' : 'LIKE';
 
             // Handle keyword filter (backward compatibility) or new title filter
             if($request->keyword){
-                $post_query->where('title','LIKE','%'.$request->keyword.'%');
+                $post_query->where('title',$like,'%'.$request->keyword.'%');
             } elseif($request->title){
-                $post_query->where('title','LIKE','%'.$request->title.'%');
+                $post_query->where('title',$like,'%'.$request->title.'%');
             }
 
             // Handle DOI filter
             if($request->doi){
-                $post_query->where('doi','LIKE','%'.$request->doi.'%');
+                $post_query->where('doi',$like,'%'.$request->doi.'%');
             }
 
             // Handle Volume filter

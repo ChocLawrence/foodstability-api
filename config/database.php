@@ -63,6 +63,24 @@ return [
             ]) : [],
         ],
 
+        // Legacy MySQL/MariaDB database, read only by db:copy-mysql-to-pgsql.
+        'mysql_source' => [
+            'driver' => 'mysql',
+            'host' => env('MYSQL_SOURCE_HOST', '127.0.0.1'),
+            'port' => env('MYSQL_SOURCE_PORT', '3306'),
+            'database' => env('MYSQL_SOURCE_DATABASE', 'forge'),
+            'username' => env('MYSQL_SOURCE_USERNAME', 'forge'),
+            'password' => env('MYSQL_SOURCE_PASSWORD', ''),
+            'charset' => 'utf8mb4',
+            'collation' => 'utf8mb4_unicode_ci',
+            'prefix' => '',
+            'strict' => true,
+            'engine' => null,
+            // The old host's MariaDB ran in US Eastern: read TIMESTAMPs back as
+            // the wall-clock values the app saw (needs MariaDB tz tables).
+            'timezone' => env('MYSQL_SOURCE_TIMEZONE', '+00:00'),
+        ],
+
         'pgsql' => [
             'driver' => 'pgsql',
             'url' => env('DATABASE_URL'),
