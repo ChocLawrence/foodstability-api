@@ -193,6 +193,9 @@ class UserController extends Controller
     public function getUser($id) {
 
         try{
+            if ((int) $id !== (int) Auth::id() && !Auth::user()->isAdmin()) {
+                return $this->errorResponse("Unauthorized action", 403);
+            }
             $user= User::where('id', $id)->firstOrFail();
             return $this->successResponse($user);
         }catch(\Exception $e){
@@ -212,12 +215,118 @@ class UserController extends Controller
     {
         try{
 
-            User::findOrFail($id)->delete();
+            $user = User::findOrFail($id);
+            if ($guard = $this->guardAdminChange($user, User::ROLE_AUTHOR, 'delete')) {
+                return $guard;
+            }
+            $user->tokens()->delete();
+            $user->delete();
             return $this->successResponse(null,"Deleted successfully", 200);
 
         }catch(\Exception $e){
             return $this->errorResponse( $e->getMessage(), 404);
         }
+    }
+
+    /**
+     * Admin: create an account. The admin vouches for the address, so it is
+     * marked verified; the person can change the password from their account.
+     */
+    public function createUser(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'firstname' => 'required|string|min:2|max:50',
+            'lastname' => 'required|string|min:2|max:50',
+            'gender' => 'required|in:male,female',
+            'email' => 'required|email|max:255|unique:users,email',
+            'phone' => 'nullable|string|max:30',
+            'role_id' => 'required|integer|in:' . User::ROLE_AUTHOR . ',' . User::ROLE_ADMIN,
+            'password' => 'required|string|min:8|max:100',
+        ]);
+        if ($validator->fails()) {
+            return $this->errorResponse($validator->messages(), 422);
+        }
+
+        $user = new User();
+        $user->forceFill([
+            'firstname' => $request->firstname,
+            'lastname' => $request->lastname,
+            'gender' => $request->gender,
+            'email' => $request->email,
+            'phone' => $request->phone,
+            'role_id' => (int) $request->role_id,
+            'password' => Hash::make($request->password),
+            'email_verified_at' => now(),
+        ])->save();
+
+        return $this->successResponse($user->fresh(), "User created", 201);
+    }
+
+    /**
+     * Admin: update another user's details and role (and optionally set a new password).
+     */
+    public function updateUser(Request $request, $id)
+    {
+        $user = User::find($id);
+        if (!$user) {
+            return $this->errorResponse("User not found", 404);
+        }
+
+        $validator = Validator::make($request->all(), [
+            'firstname' => 'required|string|min:2|max:50',
+            'lastname' => 'required|string|min:2|max:50',
+            'gender' => 'required|in:male,female',
+            'email' => 'required|email|max:255|unique:users,email,' . $user->id,
+            'phone' => 'nullable|string|max:30',
+            'address' => 'nullable|string|max:255',
+            'role_id' => 'required|integer|in:' . User::ROLE_AUTHOR . ',' . User::ROLE_ADMIN,
+            'password' => 'nullable|string|min:8|max:100',
+        ]);
+        if ($validator->fails()) {
+            return $this->errorResponse($validator->messages(), 422);
+        }
+
+        if ($guard = $this->guardAdminChange($user, (int) $request->role_id, 'demote')) {
+            return $guard;
+        }
+
+        $user->firstname = $request->firstname;
+        $user->lastname = $request->lastname;
+        $user->gender = $request->gender;
+        $user->email = $request->email;
+        $user->phone = $request->phone;
+        if ($request->has('address')) {
+            $user->address = $request->address;
+        }
+        $user->role_id = (int) $request->role_id;
+        if ($request->filled('password')) {
+            $user->password = Hash::make($request->password);
+            $user->tokens()->where('id', '!=', optional($request->user()->currentAccessToken())->id)->delete();
+        }
+        $user->save();
+
+        return $this->successResponse($user->fresh(), "Updated successfully", 200);
+    }
+
+    /**
+     * Stop an admin from removing their own admin access, or the journal's last admin.
+     * Returns an error response to send back, or null when the change is allowed.
+     */
+    protected function guardAdminChange(User $user, int $newRoleId, string $action)
+    {
+        if (!$user->isAdmin() || $newRoleId === User::ROLE_ADMIN && $action !== 'delete') {
+            return null;
+        }
+        if ((int) $user->id === (int) Auth::id()) {
+            return $this->errorResponse(
+                $action === 'delete' ? "You cannot delete your own account here" : "You cannot remove your own admin role",
+                422
+            );
+        }
+        if (User::where('role_id', User::ROLE_ADMIN)->count() <= 1) {
+            return $this->errorResponse("The journal needs at least one admin", 422);
+        }
+        return null;
     }
 
     public function updateProfile(Request $request)

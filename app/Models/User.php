@@ -49,16 +49,17 @@ class User extends Authenticatable implements MustVerifyEmail
         'email_verified_at' => 'datetime',
     ];
 
+    /** Role ids, as seeded in the roles table. */
+    public const ROLE_AUTHOR = 1;
+    public const ROLE_ADMIN = 2;
+
+    /**
+     * Whether this user is an administrator. Compared as integers: Postgres returns
+     * role_id as an int, MySQL returned a string, and role 1 is "author", not admin.
+     */
     public function isAdmin()
     {
-        if($this->role_id === 1)
-        { 
-            return true; 
-        } 
-        else 
-        { 
-            return false; 
-        }
+        return (int) $this->role_id === self::ROLE_ADMIN;
     }
 
     public function hasRole($role)

@@ -91,6 +91,8 @@ Route::middleware(['cors'])->group(function () {
 
       //users
       Route::get('users',[UserController::class, 'getUsers']);
+      Route::post('users',[UserController::class, 'createUser']);
+      Route::put('users/{id}',[UserController::class, 'updateUser'])->whereNumber('id');
       Route::delete('users/{id}',[UserController::class,'deleteUser']);
 
       //tags
