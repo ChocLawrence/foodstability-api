@@ -401,6 +401,8 @@ class PostController extends Controller
 
             $post->categories()->detach();
             $post->tags()->detach();
+            \App\Models\MailingRecipient::where('content_type', \App\Models\MailingRecipient::TYPE_POST)
+                ->where('content_id', $post->id)->delete();
             $post->delete();
 
             return $this->successResponse(null, "Post Deleted successfully", 200);

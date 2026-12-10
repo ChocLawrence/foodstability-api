@@ -12,6 +12,7 @@ class VerifyCsrfToken extends Middleware
      * @var array<int, string>
      */
     protected $except = [
-        //
+        // Mail clients POST here for one-click unsubscribe (RFC 8058) without a session.
+        'unsubscribe/*',
     ];
 }

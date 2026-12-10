@@ -12,6 +12,9 @@ use App\Http\Controllers\SubmissionController;
 use App\Http\Controllers\ArchivesController;
 use App\Http\Controllers\MailController;
 use App\Http\Controllers\EmailVerificationController;
+use App\Http\Controllers\MailingsController;
+use App\Http\Controllers\MailingImageController;
+use App\Http\Controllers\PostNewsletterController;
 
 /*
 |--------------------------------------------------------------------------
@@ -115,6 +118,22 @@ Route::middleware(['cors'])->group(function () {
       Route::get('subscribers/{id}',[SubscriberController::class, 'getSubscriber']);
       Route::put('subscribers/{id}',[SubscriberController::class,'updateSubscriber']);
       Route::delete('subscribers/{id}',[SubscriberController::class,'deleteSubscriber']);
+
+      //newsletter: email a post to subscribers
+      Route::get('posts/{id}/recipients',[PostNewsletterController::class, 'getPostRecipients'])->whereNumber('id');
+      Route::post('posts/{id}/send-to-subscribers',[PostNewsletterController::class, 'sendPostToSubscribers'])->whereNumber('id');
+
+      //newsletter: mailings + shared daily quota
+      Route::get('newsletter/daily-quota',[MailingsController::class, 'getDailyQuota']);
+      Route::post('newsletter/reset-daily-quota',[MailingsController::class, 'resetDailyQuota']);
+      Route::get('mailings',[MailingsController::class, 'getMailings']);
+      Route::post('mailings',[MailingsController::class, 'createMailing']);
+      Route::post('mailings/images',[MailingImageController::class, 'store'])->middleware('throttle:60,1');
+      Route::get('mailings/{id}',[MailingsController::class, 'getMailing'])->whereNumber('id');
+      Route::put('mailings/{id}',[MailingsController::class, 'updateMailing'])->whereNumber('id');
+      Route::delete('mailings/{id}',[MailingsController::class, 'deleteMailing'])->whereNumber('id');
+      Route::get('mailings/{id}/recipients',[MailingsController::class, 'getMailingRecipients'])->whereNumber('id');
+      Route::post('mailings/{id}/send-to-subscribers',[MailingsController::class, 'sendMailingToSubscribers'])->whereNumber('id');
 
 
     });
