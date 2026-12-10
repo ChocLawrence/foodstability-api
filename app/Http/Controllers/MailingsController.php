@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Mailing;
+use App\Exceptions\MailAccountException;
 use App\Models\MailingRecipient;
 use App\Models\Subscriber;
 use App\Services\NewsletterEmailService;
@@ -173,6 +174,8 @@ class MailingsController extends Controller
                 $ids,
                 $this->newsletter->contentForMailing($mailing)
             );
+        } catch (MailAccountException $e) {
+            return $this->errorResponse($e->getMessage(), 503);
         } catch (\Throwable $e) {
             Log::error("Mailing #{$mailing->id} send failed: " . $e->getMessage());
             return $this->errorResponse('Sending failed: ' . $e->getMessage(), 500);

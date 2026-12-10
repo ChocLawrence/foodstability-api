@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Exceptions\MailAccountException;
 use App\Mail\NewsletterMail;
 use App\Models\Mailing;
 use App\Models\MailingRecipient;
@@ -154,8 +155,16 @@ class NewsletterEmailService
             } catch (\Throwable $e) {
                 $ok = false;
                 $error = Str::limit(trim(preg_replace('/\s+/', ' ', $e->getMessage())), 480);
-                Log::warning("Newsletter {$contentType} #{$contentId} to subscriber #{$subscriber->id} failed: {$error}");
                 $this->resetMailTransport();
+
+                if ($this->isAccountError($e->getMessage())) {
+                    // Not this subscriber's fault: nothing can be sent until
+                    // the mail account is fixed. Record nothing, stop the batch.
+                    Log::error("Newsletter {$contentType} #{$contentId}: mail account unusable: {$error}");
+                    throw new MailAccountException($this->accountErrorMessage($e->getMessage()), 0, $e);
+                }
+
+                Log::warning("Newsletter {$contentType} #{$contentId} to subscriber #{$subscriber->id} failed: {$error}");
 
                 if ($this->isProviderQuotaError($e->getMessage())) {
                     // Gmail refuses everything for the rest of the day: stop
@@ -227,6 +236,23 @@ class NewsletterEmailService
         } catch (\Throwable $e) {
             // Nothing to reset.
         }
+    }
+
+    /** Errors that mean the mail account/server is unusable, not the recipient. */
+    private function isAccountError(string $message): bool
+    {
+        return (bool) preg_match('/Failed to authenticate|5\.7\.8|BadCredentials|Username and Password not accepted|Connection could not be established|Connection refused|timed out/i', $message);
+    }
+
+    private function accountErrorMessage(string $message): string
+    {
+        if (preg_match('/Failed to authenticate|5\.7\.8|BadCredentials|Username and Password not accepted/i', $message)) {
+            $user = config('mail.mailers.smtp.username');
+            return "Nothing was sent: the email account ({$user}) rejected the login. "
+                . 'Its Gmail app password is no longer valid — create a new app password and update MAIL_PASSWORD on the server.';
+        }
+
+        return 'Nothing was sent: the mail server could not be reached (' . Str::limit($message, 160) . '). Try again shortly.';
     }
 
     private function isProviderQuotaError(string $message): bool

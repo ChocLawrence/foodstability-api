@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Exceptions\MailAccountException;
 use App\Models\MailingRecipient;
 use App\Models\Post;
 use App\Models\Subscriber;
@@ -74,6 +75,8 @@ class PostNewsletterController extends Controller
                 $ids,
                 $this->newsletter->contentForPost($post)
             );
+        } catch (MailAccountException $e) {
+            return $this->errorResponse($e->getMessage(), 503);
         } catch (\Throwable $e) {
             Log::error("Post #{$post->id} newsletter send failed: " . $e->getMessage());
             return $this->errorResponse('Sending failed: ' . $e->getMessage(), 500);

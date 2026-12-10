@@ -225,7 +225,7 @@ class NewsletterTest extends TestCase
         [$id] = $this->subscribers(1);
         $mailing = $this->mailing();
 
-        Mail::shouldReceive('to')->once()->andThrow(new \RuntimeException('Connection could not be established with host smtp.googlemail.com'));
+        Mail::shouldReceive('to')->once()->andThrow(new \RuntimeException('Expected response code 250 but got code "550", with message "550 5.1.1 The email account that you tried to reach does not exist."'));
         Mail::shouldReceive('getSwiftMailer')->andThrow(new \RuntimeException('n/a'));
 
         $this->postJson("api/mailings/{$mailing->id}/send-to-subscribers", ['subscriber_ids' => [$id]])
@@ -234,8 +234,25 @@ class NewsletterTest extends TestCase
 
         $row = $this->getJson("api/mailings/{$mailing->id}/recipients")->json('data.0');
         $this->assertFalse($row['sent']);
-        $this->assertStringContainsString('Connection could not be established', $row['error']);
+        $this->assertStringContainsString('does not exist', $row['error']);
         $this->assertSame('draft', $mailing->fresh()->status);
+    }
+
+    public function test_rejected_smtp_login_stops_at_once_without_marking_subscribers(): void
+    {
+        Sanctum::actingAs($this->admin);
+        $ids = $this->subscribers(3);
+        $post = $this->makePost();
+
+        Mail::shouldReceive('to')->once()->andThrow(new \RuntimeException('Failed to authenticate on SMTP server with username "j.food.stability@gmail.com" using 3 possible authenticators. Authenticator LOGIN returned Expected response code 250 but got an empty response.'));
+        Mail::shouldReceive('getSwiftMailer')->andThrow(new \RuntimeException('n/a'));
+
+        $this->postJson("api/posts/{$post->id}/send-to-subscribers", ['subscriber_ids' => $ids])
+            ->assertStatus(503)
+            ->assertJson(['status' => 'error'])
+            ->assertJsonFragment(['message' => 'Nothing was sent: the email account (' . config('mail.mailers.smtp.username') . ') rejected the login. Its Gmail app password is no longer valid — create a new app password and update MAIL_PASSWORD on the server.']);
+
+        $this->assertDatabaseCount('mailing_recipients', 0);
     }
 
     public function test_gmail_daily_limit_error_stops_the_batch(): void
